@@ -44,6 +44,7 @@ def discord_connection(
         platform = DiscordRuntime(
             "token",
             "123",
+            "456",
             limiter=limiter
             if limiter is not None
             else MagicMock(spec=MessagingRateLimiter),

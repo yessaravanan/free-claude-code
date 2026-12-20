@@ -1,5 +1,6 @@
 """Application runtime collaborators and prepared configuration changes."""
 
+import tempfile
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -130,9 +131,15 @@ def prepared_update(
     )
 
 
+MESSAGING_WORKSPACE = str(Path(tempfile.gettempdir()) / "fcc-messaging-workspace")
+
+
 def messaging_manager() -> ProviderRuntimeManager:
     settings = runtime_settings("nvidia_nim/model").model_copy(
-        update={"messaging_platform": "telegram"}
+        update={
+            "messaging_platform": "telegram",
+            "allowed_dir": MESSAGING_WORKSPACE,
+        }
     )
     return ProviderRuntimeManager(settings)
 

@@ -90,6 +90,7 @@ EXCLUDED_FIELDS = {
     "allowed_telegram_user_id",
     "discord_bot_token",
     "allowed_discord_channels",
+    "allowed_discord_users",
     "allowed_dir",
 }
 URL_FIELDS = {"telegram_proxy_url"}

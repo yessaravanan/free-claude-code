@@ -10,6 +10,7 @@ import pytest
 from free_claude_code.config.settings import Settings
 from free_claude_code.runtime.lifecycle import best_effort
 from free_claude_code.runtime.messaging_service import MessagingService
+from tests.runtime.application_support import MESSAGING_WORKSPACE
 
 
 @pytest.mark.asyncio
@@ -21,6 +22,7 @@ async def test_messaging_start_failure_default_logs_exclude_traceback(
             "messaging_platform": "telegram",
             "telegram_bot_token": "t",
             "allowed_telegram_user_id": "1",
+            "allowed_dir": MESSAGING_WORKSPACE,
             "log_api_error_tracebacks": False,
         }
     )
@@ -76,3 +78,40 @@ async def test_best_effort_verbose_includes_exception_text(
 
     blob = " | ".join(record.getMessage() for record in caplog.records)
     assert "VISIBLE_SHUTDOWN" in blob
+
+
+@pytest.mark.asyncio
+async def test_messaging_does_not_start_without_an_allowed_directory(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    settings = Settings().model_copy(
+        update={
+            "messaging_platform": "telegram",
+            "telegram_bot_token": "t",
+            "allowed_telegram_user_id": "1",
+            "allowed_dir": None,
+        }
+    )
+    messaging = MessagingService(
+        settings=lambda: settings,
+        database=None,
+        http_ready=asyncio.Event(),
+        is_draining=lambda: False,
+        transcriber=None,
+        transcriber_factory=None,
+    )
+
+    with (
+        patch(
+            "free_claude_code.runtime.messaging_service.messaging_platform_factory.create_messaging_components",
+        ) as create,
+        caplog.at_level(logging.ERROR),
+    ):
+        messaging.start()
+        await messaging.wait_background_tasks()
+
+    create.assert_not_called()
+    snapshot = messaging.snapshot()
+    assert snapshot["state"] == "failed"
+    assert "Allowed Directory" in str(snapshot["message"])
+    assert any("Allowed Directory" in r.getMessage() for r in caplog.records)

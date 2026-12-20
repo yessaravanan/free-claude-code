@@ -268,7 +268,7 @@ async def test_disconnect_logs_cancellation_after_cleanup(
     with patch("free_claude_code.api.routes.resolve_provider", return_value=provider):
         app = create_test_app(Settings())
         scope = http_scope(f"/v1/{wire_api}")
-        scope["headers"] = [(b"content-type", b"application/json")]
+        scope["headers"] = [*scope["headers"], (b"content-type", b"application/json")]
         task = asyncio.create_task(app(scope, frames.get, send))
         try:
             async with asyncio.timeout(5):

@@ -36,6 +36,12 @@ if TYPE_CHECKING:
     from .messaging_sqlite import SQLiteMessagingStore
 
 
+MISSING_ALLOWED_DIR = (
+    "Messaging needs an Allowed Directory. Phone prompts run Claude Code without "
+    "permission prompts, so FCC will not start them in its own working folder."
+)
+
+
 class MessagingService:
     """Own one messaging graph, borrowing the database and HTTP readiness signal."""
 
@@ -128,6 +134,14 @@ class MessagingService:
         if self.settings.messaging_platform == "none":
             self._messaging_state = "disabled"
             return
+        if self.settings.messaging_bot_configured and self.settings.allowed_dir in (
+            None,
+            "",
+        ):
+            self._messaging_state = "failed"
+            self._messaging_error = MISSING_ALLOWED_DIR
+            logger.error(MISSING_ALLOWED_DIR)
+            return
         try:
 
             def load_modules() -> None:
@@ -189,6 +203,7 @@ class MessagingService:
             telegram_proxy_url=settings.telegram_proxy_url,
             discord_bot_token=settings.discord_bot_token,
             allowed_discord_channels=settings.allowed_discord_channels,
+            allowed_discord_users=settings.allowed_discord_users,
             transcriber=self._transcriber,
             messaging_rate_limit=settings.messaging_rate_limit,
             messaging_rate_window=settings.messaging_rate_window,
@@ -230,14 +245,12 @@ class MessagingService:
         import free_claude_code.messaging.workflow as messaging_workflow_module
 
         settings = self.settings
+        if settings.allowed_dir in (None, ""):
+            raise RuntimeError(MISSING_ALLOWED_DIR)
         self._messaging_runtime = components.runtime
-        workspace = (
-            os.path.abspath(settings.allowed_dir)
-            if settings.allowed_dir not in (None, "")
-            else os.getcwd()
-        )
+        workspace = os.path.abspath(settings.allowed_dir)
         await run_sync_owned(partial(os.makedirs, workspace, exist_ok=True))
-        allowed_dirs = [workspace] if settings.allowed_dir not in (None, "") else []
+        allowed_dirs = [workspace]
 
         self._cli_manager = cli_managed.ManagedClaudeSessionManager(
             workspace_path=workspace,

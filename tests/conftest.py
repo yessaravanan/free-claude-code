@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Unpack
 import pytest
 import pytest_asyncio
 from loguru import logger
+from starlette.testclient import TestClient
 
 from free_claude_code.config import env_migrations, paths
 from free_claude_code.config.loader import clear_settings_cache
@@ -76,6 +77,33 @@ def traces() -> Iterator[list[TraceFields]]:
         yield payloads
     finally:
         logger.remove(handle)
+
+
+_STARLETTE_DEFAULT_HOST = "http://testserver"
+_STARLETTE_DEFAULT_CLIENT = ("testclient", 50000)
+
+
+@pytest.fixture(autouse=True)
+def _local_test_clients(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test clients call FCC from this computer unless a test picks another peer.
+
+    Without proxy authentication FCC accepts API requests only from loopback
+    clients that address it by a local host name, and Starlette's defaults
+    ("testclient" calling "testserver") are neither.
+    """
+    defaults: tuple[object, ...] | None = TestClient.__init__.__defaults__
+    assert defaults is not None
+    assert _STARLETTE_DEFAULT_HOST in defaults
+    assert _STARLETTE_DEFAULT_CLIENT in defaults
+    local: list[object] = []
+    for value in defaults:
+        if value == _STARLETTE_DEFAULT_HOST:
+            local.append("http://127.0.0.1")
+        elif value == _STARLETTE_DEFAULT_CLIENT:
+            local.append(("127.0.0.1", 50000))
+        else:
+            local.append(value)
+    monkeypatch.setattr(TestClient.__init__, "__defaults__", tuple(local))
 
 
 @pytest.fixture(autouse=True)

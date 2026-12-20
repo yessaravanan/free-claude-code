@@ -76,7 +76,7 @@ async def mistral_wire(
     )
     try:
         async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://fcc.test"
+            transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1"
         ) as client:
             yield client, requests
     finally:

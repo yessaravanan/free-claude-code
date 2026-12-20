@@ -81,7 +81,7 @@ def chat_client(
 
         with OpenAI(
             api_key="fixture",
-            base_url="http://testserver/v1",
+            base_url="http://127.0.0.1/v1",
             http_client=httpx2.Client(transport=httpx2.MockTransport(bridge)),
             max_retries=0,
         ) as client:

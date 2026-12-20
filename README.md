@@ -107,8 +107,11 @@ terminal open.
 4. Leave `MODEL` on the default `nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b`, or search the model dropdown and select another model.
 5. Click **Apply** to save your model selection.
 
-To protect the local proxy with a bearer token, enable **Proxy Authentication**
-in Admin.
+Without **Proxy Authentication**, FCC accepts API requests only from programs on
+the same computer that address it as `127.0.0.1` or `localhost`. To use FCC from
+another machine, or to require a bearer token locally too, set your own
+**API/CLI Auth Token** and enable **Proxy Authentication** in Admin. Admin refuses
+to enable it while the token is still the public default `freecc`.
 
 <div align="center">
   <img src="assets/admin-page.png" alt="Free Claude Code Admin UI" width="700">
@@ -417,7 +420,8 @@ Any client or SDK for these APIs can call FCC. Set the base URL to
 Anthropic and Gemini clients.
 Every FCC model works on every endpoint. If Proxy
 Authentication is enabled, use its token as the client's API key, or add
-`-H "Authorization: Bearer <token>"` to each `curl` request.
+`-H "Authorization: Bearer <token>"` to each `curl` request. Without it, only
+clients on the same computer can call FCC.
 List the available models with `curl "http://127.0.0.1:8082/v1/models?view=messages"`.
 
 [`POST /v1/messages`](https://platform.claude.com/docs/en/api/messages):
@@ -482,7 +486,9 @@ in **Admin UI → Messaging**, then click **Apply**.
    message-history, and **Manage Messages** permissions so `/clear` can remove
    user prompts.
 3. Set **Messaging Platform** to **discord**.
-4. Enter **Discord Bot Token**, **Allowed Discord Channels**, and an absolute **Allowed Directory**.
+4. Enter **Discord Bot Token**, **Allowed Discord Channels**, **Allowed Discord Users**,
+   and an absolute **Allowed Directory**. Copy user IDs with Discord's Developer
+   Mode. The bot ignores everyone until at least one user ID is set.
 5. Apply the settings and restart the server if requested.
 
 </details>
@@ -499,6 +505,10 @@ in **Admin UI → Messaging**, then click **Apply**.
 5. Apply the settings and restart the server if requested.
 
 </details>
+
+Messaging runs Claude Code with `--dangerously-skip-permissions`, so anyone you
+allow can run commands as your user account. FCC will not start a bot without an
+**Allowed Directory**; point it at a dedicated folder, not your home directory.
 
 ### Messaging commands
 

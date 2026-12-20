@@ -82,6 +82,8 @@ def create_app(services: ApiServices) -> FastAPI:
                     message=_public_http_error_message(exc.detail),
                     error_type="authentication_error"
                     if exc.status_code == 401
+                    else "permission_error"
+                    if exc.status_code == 403
                     else "invalid_request_error",
                 ),
             )

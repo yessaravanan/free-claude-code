@@ -11,6 +11,7 @@ from free_claude_code.runtime.configuration import ConfigurationService
 from free_claude_code.runtime.provider_manager import ProviderRuntimeManager
 from free_claude_code.runtime.sqlite_database import SQLiteDatabase
 from tests.runtime.application_support import (
+    MESSAGING_WORKSPACE,
     TrackingFactory,
     TrackingMessagingRuntime,
     TrackingTranscriber,
@@ -88,7 +89,10 @@ async def test_failed_messaging_drain_retains_shared_dependencies_until_retry() 
     factory = TrackingFactory()
     manager = ProviderRuntimeManager(
         runtime_settings("nvidia_nim/model").model_copy(
-            update={"messaging_platform": "telegram"}
+            update={
+                "messaging_platform": "telegram",
+                "allowed_dir": MESSAGING_WORKSPACE,
+            }
         ),
         runtime_factory=factory,
     )

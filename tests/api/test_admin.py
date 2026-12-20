@@ -2728,3 +2728,86 @@ def test_admin_launch_url_uses_loopback_for_wildcard_host() -> None:
     settings = Settings.model_construct(host="0.0.0.0", port=8082)
 
     assert local_admin_url(settings) == "http://127.0.0.1:8082/admin"
+
+
+def test_admin_refuses_authentication_with_the_public_default_token(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    _set_home(monkeypatch, tmp_path)
+    _clear_process_config(monkeypatch)
+    app = create_test_app()
+
+    response = post_config(
+        _local_client(app),
+        "/admin/api/config/apply",
+        json={"values": {"PROXY_AUTH_ENABLED": "true"}},
+    )
+
+    assert response.status_code == 200
+    body = response_object(response)
+    assert body["applied"] is False
+    assert any(
+        "public default" in str(error) for error in array_payload(body["errors"])
+    )
+    env_file = tmp_path / ".fcc" / ".env"
+    assert not env_file.exists() or "PROXY_AUTH_ENABLED=true" not in env_file.read_text(
+        encoding="utf-8"
+    )
+
+
+def test_admin_enables_authentication_with_a_private_token(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    _set_home(monkeypatch, tmp_path)
+    _clear_process_config(monkeypatch)
+    app = create_test_app()
+
+    response = post_config(
+        _local_client(app),
+        "/admin/api/config/apply",
+        json={
+            "values": {
+                "PROXY_AUTH_ENABLED": "true",
+                "ANTHROPIC_AUTH_TOKEN": "a-private-token",
+            }
+        },
+    )
+
+    assert response.status_code == 200
+    body = response_object(response)
+    assert body["applied"] is True
+    assert set(array_payload(body["pending_fields"])) >= {
+        "PROXY_AUTH_ENABLED",
+        "ANTHROPIC_AUTH_TOKEN",
+    }
+
+
+def test_admin_requires_an_allowed_directory_for_a_configured_bot(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    _set_home(monkeypatch, tmp_path)
+    _clear_process_config(monkeypatch)
+    for key in ("TELEGRAM_BOT_TOKEN", "ALLOWED_DIR", "MESSAGING_PLATFORM"):
+        monkeypatch.delenv(key, raising=False)
+    client = _local_client(create_test_app())
+    values = {"MESSAGING_PLATFORM": "telegram", "TELEGRAM_BOT_TOKEN": "bot-token"}
+
+    refused = response_object(
+        post_config(client, "/admin/api/config/apply", json={"values": values})
+    )
+    accepted = response_object(
+        post_config(
+            client,
+            "/admin/api/config/apply",
+            json={"values": {**values, "ALLOWED_DIR": str(tmp_path / "work")}},
+        )
+    )
+
+    assert refused["applied"] is False
+    assert any(
+        "Allowed Directory" in str(error) for error in array_payload(refused["errors"])
+    )
+    assert accepted["applied"] is True

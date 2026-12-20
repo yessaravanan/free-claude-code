@@ -253,7 +253,7 @@ async def test_native_count_retains_generation_while_waiting_for_encoder(
     try:
         with patch.object(ProviderGenerationLease, "wait_for_token_estimation", wait):
             async with httpx.AsyncClient(
-                transport=httpx.ASGITransport(app), base_url="http://test"
+                transport=httpx.ASGITransport(app), base_url="http://127.0.0.1"
             ) as client:
                 task = asyncio.create_task(
                     client.post("/v1/messages/count_tokens", json=count_body())
