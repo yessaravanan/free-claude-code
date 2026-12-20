@@ -184,7 +184,7 @@ async def test_discord_voice_disabled_sends_reply() -> None:
     """When voice_note_enabled is False, reply with disabled message."""
     reply = AsyncMock()
     mock_message = MagicMock(
-        author=MagicMock(bot=False),
+        author=MagicMock(id=456, bot=False),
         content=None,
         channel=MagicMock(id=123),
         reply=reply,

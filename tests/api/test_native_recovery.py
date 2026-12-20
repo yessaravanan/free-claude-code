@@ -88,7 +88,7 @@ async def test_native_fallback_tries_other_model_during_primary_cooldown(
         providers={"anthropic": upstream},
     )
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app), base_url="http://test"
+        transport=httpx.ASGITransport(app), base_url="http://127.0.0.1"
     ) as client:
         for _ in range(2):
             response = await asyncio.wait_for(
@@ -207,7 +207,10 @@ async def test_leading_ping_timeout_or_disconnect_releases_all_resources(
         if disconnect:
             body = json.dumps(native_body(True)).encode()
             scope = http_scope()
-            scope["headers"] = [(b"content-type", b"application/json")]
+            scope["headers"] = [
+                *scope["headers"],
+                (b"content-type", b"application/json"),
+            ]
             sent = []
             pending = True
 
@@ -226,7 +229,7 @@ async def test_leading_ping_timeout_or_disconnect_releases_all_resources(
             assert without_empty_reasoning(sent) == []
         else:
             async with httpx.AsyncClient(
-                transport=httpx.ASGITransport(app), base_url="http://test"
+                transport=httpx.ASGITransport(app), base_url="http://127.0.0.1"
             ) as client:
                 response = await asyncio.wait_for(
                     client.post("/v1/messages", json=native_body(True)), 2

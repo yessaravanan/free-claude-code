@@ -26,6 +26,7 @@ from free_claude_code.config.admin.persistence import (
 )
 from free_claude_code.config.admin.state import ConfigInputValue, ValueState
 from free_claude_code.config.admin.status import provider_config_status
+from free_claude_code.config.constants import DEFAULT_PROXY_AUTH_TOKEN
 from free_claude_code.config.loader import clear_settings_cache
 from free_claude_code.config.model_refs import parse_provider_type
 from free_claude_code.config.provider_catalog import PROVIDER_CATALOG
@@ -66,6 +67,19 @@ def startup_failure_message(settings: Settings, exc: Exception) -> str:
     if settings.log_api_error_tracebacks:
         return f"{type(exc).__name__}: {exc}"
     return f"Server startup failed: exc_type={type(exc).__name__}"
+
+
+def _warn_if_public_proxy_token(settings: Settings) -> None:
+    """Authentication with the token printed in the source protects nothing."""
+    if (
+        settings.proxy_auth_enabled
+        and settings.proxy_auth_token == DEFAULT_PROXY_AUTH_TOKEN
+    ):
+        logger.warning(
+            "Proxy authentication uses the public default token {!r}. "
+            "Set your own API/CLI Auth Token in Admin.",
+            DEFAULT_PROXY_AUTH_TOKEN,
+        )
 
 
 async def _await_owned_task[T](
@@ -195,6 +209,7 @@ class ApplicationRuntime:
                     raise ApplicationUnavailableError(
                         "Application runtime is shutting down."
                     )
+                _warn_if_public_proxy_token(self.settings)
                 self.provider_manager.start_model_list_refresh()
                 self.provider_manager.set_catalog_changed_callback(
                     self._integrations.catalog_changed

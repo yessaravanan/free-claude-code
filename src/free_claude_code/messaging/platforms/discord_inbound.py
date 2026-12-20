@@ -26,6 +26,11 @@ def parse_allowed_channels(raw: str | None) -> set[str]:
     return {s.strip() for s in raw.split(",") if s.strip() != ""}
 
 
+def parse_allowed_users(raw: str | None) -> set[str]:
+    """Parse comma-separated Discord user IDs. Without any, accept nobody."""
+    return parse_allowed_channels(raw)
+
+
 def get_audio_attachment(message: Message) -> Attachment | None:
     """Return the first audio attachment from a Discord message."""
     for att in message.attachments:

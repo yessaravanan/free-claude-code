@@ -547,6 +547,7 @@ async def _disconnect_real_app(
     scope = http_scope(route)
     scope["query_string"] = query.encode()
     scope["headers"] = [
+        *scope["headers"],
         (b"content-type", b"application/json"),
         (b"content-length", str(len(body)).encode()),
     ]

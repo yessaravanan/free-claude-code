@@ -55,13 +55,22 @@ def _authority_is_local(authority: str | None) -> bool:
     )
 
 
+def is_local_request(request: Request) -> bool:
+    """Whether a request comes from this machine and addresses it by a local name.
+
+    The Host check stops DNS rebinding: a web page whose own domain resolves to
+    127.0.0.1 reaches a loopback socket, but its requests still carry that domain.
+    """
+    client_host = request.client.host if request.client is not None else None
+    return _is_loopback_host(client_host) and _authority_is_local(
+        request.headers.get("host")
+    )
+
+
 def require_loopback_admin(request: Request) -> None:
     """Allow Admin access only from the local machine."""
 
-    client_host = request.client.host if request.client is not None else None
-    if not _is_loopback_host(client_host):
-        raise HTTPException(status_code=403, detail="Admin UI is local-only")
-    if not _authority_is_local(request.headers.get("host")):
+    if not is_local_request(request):
         raise HTTPException(status_code=403, detail="Admin UI is local-only")
     if not _origin_is_local(request.headers.get("origin")):
         raise HTTPException(status_code=403, detail="Admin UI is local-only")

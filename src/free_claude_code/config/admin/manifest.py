@@ -312,10 +312,24 @@ _NON_PROVIDER_FIELDS: tuple[ConfigFieldSpec, ...] = (
         session_sensitive=True,
     ),
     ConfigFieldSpec(
+        "ALLOWED_DISCORD_USERS",
+        "Allowed Discord Users",
+        "messaging",
+        session_sensitive=True,
+        description=(
+            "Comma-separated Discord user IDs that may send prompts. "
+            "The bot ignores everyone until this is set."
+        ),
+    ),
+    ConfigFieldSpec(
         "ALLOWED_DIR",
         "Allowed Directory",
         "messaging",
         session_sensitive=True,
+        description=(
+            "Required for messaging. Phone prompts run Claude Code here without "
+            "permission prompts, so use a dedicated folder."
+        ),
     ),
     ConfigFieldSpec(
         "MAX_MESSAGE_LOG_ENTRIES_PER_CHAT",

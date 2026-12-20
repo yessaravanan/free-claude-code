@@ -23,6 +23,7 @@ from free_claude_code.core.text import text_or
 from .api_keys import ApiKeyList
 from .constants import (
     DEFAULT_MODEL,
+    DEFAULT_PROXY_AUTH_TOKEN,
     HTTP_CONNECT_TIMEOUT_DEFAULT,
     PROVIDER_MAX_ATTEMPTS_DEFAULT,
 )
@@ -191,6 +192,15 @@ class Settings(BaseModel):
                 if option.default is not None and option.name not in provider.options:
                     raise ValueError(f"Missing {provider_id} option {option.name}")
         return providers
+
+    @property
+    def messaging_bot_configured(self) -> bool:
+        """Whether the selected messaging platform has a bot token to start."""
+        token = {
+            "telegram": self.telegram_bot_token,
+            "discord": self.discord_bot_token,
+        }.get(self.messaging_platform)
+        return token not in (None, "")
 
     @property
     def provider_ids(self) -> tuple[str, ...]:
@@ -424,6 +434,9 @@ class Settings(BaseModel):
     allowed_discord_channels: OptionalNonEmptyString = Field(
         default=None, validation_alias="ALLOWED_DISCORD_CHANNELS"
     )
+    allowed_discord_users: OptionalNonEmptyString = Field(
+        default=None, validation_alias="ALLOWED_DISCORD_USERS"
+    )
     allowed_dir: OptionalNonEmptyString = Field(
         default=None,
         validation_alias="ALLOWED_DIR",
@@ -441,7 +454,7 @@ class Settings(BaseModel):
         validation_alias="PROXY_AUTH_ENABLED",
     )
     proxy_auth_token: NonEmptyString = Field(
-        default="freecc",
+        default=DEFAULT_PROXY_AUTH_TOKEN,
         validation_alias="ANTHROPIC_AUTH_TOKEN",
     )
 

@@ -93,7 +93,7 @@ async def test_active_request_keeps_failure_through_response_close(
     )
     async with (
         httpx.AsyncClient(
-            transport=httpx.ASGITransport(app), base_url="http://test"
+            transport=httpx.ASGITransport(app), base_url="http://127.0.0.1"
         ) as client,
         asyncio.timeout(3),
         asyncio.TaskGroup() as tasks,
@@ -179,7 +179,7 @@ async def test_cooldown_during_retry_cleanup_reaches_wire(
     app = create_test_app(settings, providers={provider_id: instance})
     async with (
         httpx.AsyncClient(
-            transport=httpx.ASGITransport(app), base_url="http://test"
+            transport=httpx.ASGITransport(app), base_url="http://127.0.0.1"
         ) as client,
         asyncio.timeout(3),
         asyncio.TaskGroup() as tasks,
@@ -246,7 +246,7 @@ async def test_owned_client_close_preserves_captured_failure(
     path, payload = ingress_request(wire, wire == "responses")
     async with (
         httpx.AsyncClient(
-            transport=httpx.ASGITransport(app), base_url="http://test"
+            transport=httpx.ASGITransport(app), base_url="http://127.0.0.1"
         ) as client,
         asyncio.timeout(3),
         asyncio.TaskGroup() as tasks,
@@ -317,7 +317,7 @@ async def test_ordinary_terminal_failure_survives_cooldown_promotion(
     )
     async with (
         httpx.AsyncClient(
-            transport=httpx.ASGITransport(app), base_url="http://test"
+            transport=httpx.ASGITransport(app), base_url="http://127.0.0.1"
         ) as client,
         asyncio.timeout(3),
         asyncio.TaskGroup() as tasks,

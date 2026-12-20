@@ -22,9 +22,9 @@ def http_scope(
         "path": path,
         "raw_path": path.encode(),
         "query_string": b"",
-        "headers": [],
-        "client": None,
-        "server": None,
+        "headers": [(b"host", b"127.0.0.1:8082")],
+        "client": ("127.0.0.1", 50000),
+        "server": ("127.0.0.1", 8082),
     }
 
 

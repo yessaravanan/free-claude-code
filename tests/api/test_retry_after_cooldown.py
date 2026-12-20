@@ -74,7 +74,7 @@ async def test_cooldown_reports_remaining_time_for_initial_and_later_requests(
     )
     path, body = ingress_request(wire, wire == "responses")
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app), base_url="http://test"
+        transport=httpx.ASGITransport(app), base_url="http://127.0.0.1"
     ) as client:
         for remaining in (3600, 3300):
             response = await asyncio.wait_for(client.post(path, json=body), timeout=2)
@@ -129,7 +129,7 @@ async def test_continuation_cooldown_uses_terminal_event(
     path, body = ingress_request(wire, True)
     app = matrix_app(protocol, native_reply=reply, sdk_reply=reply, max_attempts=10)
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app), base_url="http://test"
+        transport=httpx.ASGITransport(app), base_url="http://127.0.0.1"
     ) as client:
         response = await asyncio.wait_for(client.post(path, json=body), timeout=2)
     assert response.status_code == 200, response.text
@@ -184,7 +184,7 @@ async def test_automatic_websearch_preserves_continuation_cooldown(
     path, request = ingress_request("messages", False)
     request["tools"] = [{"name": "web_search", "type": "web_search_20250305"}]
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app), base_url="http://test"
+        transport=httpx.ASGITransport(app), base_url="http://127.0.0.1"
     ) as client:
         first = await asyncio.wait_for(client.post(path, json=request), 3)
         if not with_backup:

@@ -18,6 +18,7 @@ from .discord_inbound import (
     discord_voice_request_from_event,
     get_audio_attachment,
     parse_allowed_channels,
+    parse_allowed_users,
 )
 from .discord_io import DiscordMessenger
 from .ports import InboundMessageHandler
@@ -70,6 +71,7 @@ class DiscordRuntime:
         self,
         bot_token: str | None = None,
         allowed_channel_ids: str | None = None,
+        allowed_user_ids: str | None = None,
         *,
         limiter: MessagingRateLimiter,
         transcriber: Transcriber | None,
@@ -83,8 +85,13 @@ class DiscordRuntime:
 
         self.bot_token = bot_token
         self.allowed_channel_ids = parse_allowed_channels(allowed_channel_ids)
+        self.allowed_user_ids = parse_allowed_users(allowed_user_ids)
         if self.bot_token in (None, ""):
             logger.warning("DISCORD_BOT_TOKEN not set")
+        if len(self.allowed_user_ids) == 0:
+            logger.warning(
+                "ALLOWED_DISCORD_USERS is not set, so the Discord bot ignores everyone"
+            )
 
         discord = _discord_module
         intents = discord.Intents.default()
@@ -168,6 +175,8 @@ class DiscordRuntime:
 
         channel_id = str(message.channel.id)
         if channel_id not in self.allowed_channel_ids:
+            return
+        if str(message.author.id) not in self.allowed_user_ids:
             return
 
         if message.content in (None, ""):

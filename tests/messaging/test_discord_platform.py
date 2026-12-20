@@ -31,6 +31,7 @@ from tests.wire_payload import string_payload
 def _discord_runtime(
     bot_token: str | None = None,
     allowed_channel_ids: str | None = None,
+    allowed_user_ids: str | None = "456",
     *,
     limiter: MagicMock | None = None,
     transcriber: Transcriber | None = None,
@@ -40,6 +41,7 @@ def _discord_runtime(
     return DiscordRuntime(
         bot_token,
         allowed_channel_ids,
+        allowed_user_ids,
         limiter=limiter
         if limiter is not None
         else MagicMock(spec=MessagingRateLimiter),
@@ -90,12 +92,13 @@ def _text_message(
     channel_id: int = 123,
     message_id: int = 789,
     reply_to: int | None = None,
+    author_id: int = 456,
 ) -> MagicMock:
     return MagicMock(
         id=message_id,
         content=content,
         attachments=[],
-        author=MagicMock(id=456, display_name="User", bot=bot),
+        author=MagicMock(id=author_id, display_name="User", bot=bot),
         channel=MagicMock(id=channel_id),
         reference=MagicMock(message_id=reply_to) if reply_to is not None else None,
     )
@@ -276,6 +279,22 @@ class TestDiscordRuntime:
         assert call.chat_id == "123"
         assert call.message_id == "789"
         assert call.platform == "discord"
+
+    @pytest.mark.asyncio
+    async def test_on_discord_message_ignores_users_outside_the_allowlist(
+        self,
+    ) -> None:
+        handler = AsyncMock()
+        async with connected_discord() as (platform, client):
+            platform.on_message(handler)
+            await client.on_message(_text_message("run rm -rf ~", author_id=999))
+        handler.assert_not_awaited()
+
+    def test_empty_user_allowlist_accepts_nobody(self) -> None:
+        platform = _discord_runtime(
+            bot_token="token", allowed_channel_ids="123", allowed_user_ids=""
+        )
+        assert platform.allowed_user_ids == set()
 
     @pytest.mark.asyncio
     async def test_send_message_with_reply_to(self) -> None:

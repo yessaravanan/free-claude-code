@@ -1,13 +1,16 @@
+from collections.abc import Callable
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi import HTTPException, Request
+from fastapi.testclient import TestClient
 
 from free_claude_code.api.dependencies import (
     app_services,
     get_services,
     get_settings,
     require_anthropic_proxy_auth,
+    require_gemini_proxy_auth,
     require_proxy_auth,
     resolve_provider,
 )
@@ -23,14 +26,22 @@ def _request(
     headers: dict[str, str],
     token: str = "freecc",
     enabled: bool = True,
+    client: tuple[str, int] = ("127.0.0.1", 50000),
+    host: str = "127.0.0.1:8082",
 ) -> tuple[Request, Settings]:
     request = Request(
         {
             "type": "http",
             "method": "GET",
             "path": "/",
+            "query_string": b"",
+            "client": client,
             "headers": [
-                (key.lower().encode(), value.encode()) for key, value in headers.items()
+                (b"host", host.encode()),
+                *(
+                    (key.lower().encode(), value.encode())
+                    for key, value in headers.items()
+                ),
             ],
         }
     )
@@ -125,6 +136,71 @@ def test_require_proxy_auth_allows_when_disabled_with_retained_token() -> None:
     request, settings = _request(headers={}, enabled=False)
 
     require_proxy_auth(request, settings)
+
+
+_AUTH_CHECKS = (
+    require_proxy_auth,
+    require_anthropic_proxy_auth,
+    require_gemini_proxy_auth,
+)
+
+
+@pytest.mark.parametrize("check", _AUTH_CHECKS)
+@pytest.mark.parametrize(
+    ("client", "host"),
+    [
+        (("192.168.1.20", 50000), "192.168.1.5:8082"),
+        (("203.0.113.10", 50000), "127.0.0.1:8082"),
+        (("127.0.0.1", 50000), "attacker.example:8082"),
+        (("127.0.0.1", 50000), "127.0.0.1.attacker.example"),
+    ],
+    ids=["lan-client", "remote-client", "dns-rebinding", "lookalike-host"],
+)
+def test_disabled_auth_rejects_requests_from_elsewhere(
+    check: Callable[[Request, Settings], None],
+    client: tuple[str, int],
+    host: str,
+) -> None:
+    request, settings = _request(headers={}, enabled=False, client=client, host=host)
+
+    with pytest.raises(HTTPException) as exc_info:
+        check(request, settings)
+
+    assert exc_info.value.status_code == 403
+    assert "Proxy Authentication" in exc_info.value.detail
+
+
+@pytest.mark.parametrize("check", _AUTH_CHECKS)
+@pytest.mark.parametrize(
+    ("client", "host"),
+    [
+        (("127.0.0.1", 50000), "127.0.0.1:8082"),
+        (("127.0.0.1", 50000), "localhost:8082"),
+        (("::1", 50000), "[::1]:8082"),
+    ],
+)
+def test_disabled_auth_allows_this_computer(
+    check: Callable[[Request, Settings], None],
+    client: tuple[str, int],
+    host: str,
+) -> None:
+    request, settings = _request(headers={}, enabled=False, client=client, host=host)
+
+    check(request, settings)
+
+
+@pytest.mark.parametrize("check", _AUTH_CHECKS)
+def test_enabled_auth_accepts_remote_clients_with_the_token(
+    check: Callable[[Request, Settings], None],
+) -> None:
+    request, settings = _request(
+        headers={"authorization": "Bearer secret"},
+        token="secret",
+        client=("192.168.1.20", 50000),
+        host="192.168.1.5:8082",
+    )
+
+    check(request, settings)
 
 
 def test_require_proxy_auth_rejects_missing_authorization() -> None:
@@ -322,3 +398,38 @@ def test_require_anthropic_proxy_auth_rejects_anthropic_auth_token_only() -> Non
 
     assert exc_info.value.status_code == 401
     assert exc_info.value.detail == "Missing proxy authentication token"
+
+
+@pytest.mark.parametrize(
+    ("base_url", "client"),
+    [
+        ("http://192.168.1.5:8082", ("192.168.1.20", 50000)),
+        ("http://attacker.example:8082", ("127.0.0.1", 50000)),
+    ],
+    ids=["lan-client", "dns-rebinding"],
+)
+def test_app_keeps_unauthenticated_api_on_this_computer(
+    base_url: str, client: tuple[str, int]
+) -> None:
+    with TestClient(create_test_app(), base_url=base_url, client=client) as remote:
+        assert remote.get("/health").status_code == 200
+        assert remote.get("/v1/models").status_code == 403
+        assert remote.post("/stop").status_code == 403
+        messages = remote.post(
+            "/v1/messages",
+            json={
+                "model": "nvidia_nim/test-model",
+                "max_tokens": 8,
+                "messages": [{"role": "user", "content": "hi"}],
+            },
+        )
+        assert messages.status_code == 403
+        chat = remote.post(
+            "/v1/chat/completions",
+            json={
+                "model": "nvidia_nim/test-model",
+                "messages": [{"role": "user", "content": "hi"}],
+            },
+        )
+        assert chat.status_code == 403
+        assert chat.json()["error"]["type"] == "permission_error"

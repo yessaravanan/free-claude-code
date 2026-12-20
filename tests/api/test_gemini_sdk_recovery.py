@@ -187,7 +187,7 @@ def test_sdk_recovers_and_replays_native_generation(
         with genai.Client(
             api_key="test",
             http_options=types.HttpOptions(
-                base_url="http://testserver",
+                base_url="http://127.0.0.1",
                 api_version="v1beta",
                 client_args={"transport": httpx.MockTransport(bridge)},
             ),
@@ -368,7 +368,7 @@ async def test_sdk_chat_automatic_tool_result_preserves_recovered_history(
         with genai.Client(
             api_key="test",
             http_options=types.HttpOptions(
-                base_url="http://testserver",
+                base_url="http://127.0.0.1",
                 api_version="v1beta",
                 client_args={"transport": httpx.MockTransport(bridge)},
                 async_client_args={"transport": httpx.MockTransport(async_bridge)},

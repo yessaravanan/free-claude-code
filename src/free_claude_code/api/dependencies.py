@@ -9,7 +9,13 @@ from free_claude_code.application.errors import UnknownProviderError
 from free_claude_code.application.ports import ProviderPort, RequestRuntimeLease
 from free_claude_code.config.settings import Settings
 
+from .admin_security import is_local_request
 from .ports import ApiServices
+
+LOCAL_ONLY_WITHOUT_AUTH = (
+    "Proxy authentication is off, so FCC only accepts API requests from this "
+    "computer. Turn on Proxy Authentication in Admin to connect from elsewhere."
+)
 
 
 def get_services(request: Request) -> ApiServices:
@@ -61,6 +67,7 @@ def require_proxy_auth(
 ) -> None:
     """Require the configured proxy token as HTTP bearer authorization."""
     if not settings.proxy_auth_enabled:
+        _require_local_request(request)
         return
 
     authorization = request.headers.get("authorization")
@@ -87,6 +94,7 @@ def require_anthropic_proxy_auth(
 ) -> None:
     """Require Bearer or Anthropic ``x-api-key`` proxy authentication."""
     if not settings.proxy_auth_enabled:
+        _require_local_request(request)
         return
 
     authorization = request.headers.get("authorization")
@@ -130,6 +138,7 @@ def require_gemini_proxy_auth(
             status_code=400, detail="Repeated key query credentials are unsupported"
         )
     if not settings.proxy_auth_enabled:
+        _require_local_request(request)
         return
     credential = request.headers.get("authorization")
     bearer = credential is not None
@@ -147,6 +156,12 @@ def require_gemini_proxy_auth(
         raise HTTPException(
             status_code=401, detail="Invalid proxy authentication token"
         )
+
+
+def _require_local_request(request: Request) -> None:
+    """Without a token, only clients on this computer may use the API."""
+    if not is_local_request(request):
+        raise HTTPException(status_code=403, detail=LOCAL_ONLY_WITHOUT_AUTH)
 
 
 def _proxy_token_matches(
